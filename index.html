@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title></title>
+</head>
+
+<body>
+  
+</body>
+
+</html><!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blooming rose bouquet</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#071626;overflow:hidden}
+canvas{width:100%;height:100%;display:block;cursor:pointer}
+</style></head><body>
+<canvas id="c" aria-label="Animated particle rose bouquet. Tap to bloom again."></canvas>
+<script>
+const MESSAGE = "A little garden, just for you";   // change this
+const COLORS = [[255,122,89],[255,176,120],[255,214,165],[240,96,110]]; // rose colours
+
+const c=document.getElementById('c'), g=c.getContext('2d');
+let W,H,S,start=performance.now();
+function size(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;g.setTransform(d,0,0,d,0,0);S=Math.min(W/340,H/520)}
+addEventListener('resize',size);size();
+c.onclick=()=>start=performance.now();
+
+const R=(a,b)=>a+Math.random()*(b-a), TAU=Math.PI*2;
+const pts=[];
+function add(x,y,z,col,r,delay){pts.push({x,y,z,col,r,delay,sx:R(-250,250),sy:R(-350,300),sz:R(-250,250)})}
+
+// rose heads: [x, y, z, radius]
+const heads=[[0,-105,35,48],[-68,-78,5,38],[68,-82,0,39],[-30,-138,-25,36],[42,-136,-30,34],[0,-60,62,33]];
+heads.forEach(([hx,hy,hz,rad],h)=>{
+  const col=COLORS[h%COLORS.length];
+  const len=Math.hypot(hx*.8,70,hz+45), n=[hx*.8/len,-70/len,(hz+45)/len]; // facing direction
+  let u=[n[2],0,-n[0]], ul=Math.hypot(...u); u=u.map(v=>v/ul);
+  const v=[n[1]*u[2]-n[2]*u[1], n[2]*u[0]-n[0]*u[2], n[0]*u[1]-n[1]*u[0]];
+  for(let layer=0;layer<5;layer++){
+    const count=3+layer, open=(layer+1)/5;
+    for(let p=0;p<count;p++){
+      const base=p/count*TAU+layer*.9+h;
+      for(let i=0;i<70;i++){
+        const t=Math.sqrt(Math.random()), side=R(-1,1);
+        const a=base+side*(TAU/count)*.65*Math.sin(t*2.4);
+        const d=rad*(.12+open*.95*t)*(1-.12*side*side*t);
+        const lift=rad*(.65*(1-open)+.45*t*t-.2);
+        const edge=t>.9?1.35:.55+.5*t;
+        add(hx+u[0]*Math.cos(a)*d+v[0]*Math.sin(a)*d+n[0]*lift,
+            hy+u[1]*Math.cos(a)*d+v[1]*Math.sin(a)*d+n[1]*lift,
+            hz+u[2]*Math.cos(a)*d+v[2]*Math.sin(a)*d+n[2]*lift,
+            col.map(k=>Math.min(255,k*edge)|0), R(.8,1.5), .5+h*.25+layer*.12);
+      }
+    }
+  }
+  // stem, gathered at the waist then fanning out below
+  for(let i=0;i<110;i++){const t=i/110;
+    add(hx*(1-t)**1.6+R(-1,1), hy+(75-hy)*t, hz*(1-t)+R(-1,1), [72,150,108],1.2,t*.5);
+    if(i<50) add(hx*.12*i/50*2+R(-1,1), 75+i*1.3, hz*.1*i/50, [72,150,108],1.2,.2);
+  }
+});
+// leaves
+for(let l=0;l<22;l++){
+  const a=l/22*TAU, cx=Math.cos(a)*R(55,100), cy=-70+Math.sin(a)*R(25,60), cz=R(-45,25), rot=Math.atan2(cy+40,cx);
+  for(let i=0;i<90;i++){const t=R(-1,1), w=R(-1,1)*(1-t*t)*9;
+    add(cx+Math.cos(rot)*t*22-Math.sin(rot)*w, cy+Math.sin(rot)*t*22+Math.cos(rot)*w, cz+Math.abs(w)*.4,
+        [50,R(125,175)|0,105],1.1,.3+l*.02);}
+}
+// golden twine
+for(let i=0;i<600;i++){const a=i/600*TAU*5;
+  add(Math.cos(a)*15, 66+i/600*20, Math.sin(a)*15, [240,196,100],1.1,.2);}
+
+const flies=Array.from({length:45},()=>({x:R(-180,180),y:R(-240,180),p:R(0,TAU),s:R(.3,1)}));
+
+function frame(now){
+  const t=(now-start)/1000;
+  g.globalCompositeOperation='source-over';
+  g.fillStyle='#071626';g.fillRect(0,0,W,H);
+  g.globalCompositeOperation='lighter';
+  const ang=Math.sin(t*.45)*.6, ca=Math.cos(ang), sa=Math.sin(ang), cx=W/2, cy=H/2+20*S;
+  for(const p of pts){
+    const k=Math.min(1,Math.max(0,(t-p.delay)/2.2)), e=1-(1-k)**3;
+    const x=p.sx+(p.x-p.sx)*e, y=p.sy+(p.y-p.sy)*e, z=p.sz+(p.z-p.sz)*e;
+    const rx=x*ca+z*sa, rz=z*ca-x*sa, f=480/(480-rz)*S;
+    g.fillStyle=`rgba(${p.col},${(.15+.7*e)*Math.min(1,.75+rz/300)})`;
+    const r=p.r*f;
+    g.fillRect(cx+rx*f-r/2, cy+y*f-r/2, r, r);
+  }
+  for(const q of flies){
+    const x=cx+(q.x+Math.sin(t*q.s+q.p)*18)*S, y=cy+(q.y+Math.cos(t*q.s*.8+q.p)*22)*S;
+    const a=.35+.35*Math.sin(t*2*q.s+q.p);
+    for(const [r,o] of [[6,.12],[1.6,1]]){g.fillStyle=`rgba(255,220,130,${a*o})`;g.beginPath();g.arc(x,y,r*S,0,TAU);g.fill()}
+  }
+  g.globalCompositeOperation='source-over';
+  g.globalAlpha=Math.min(1,Math.max(0,(t-3.5)/1.5));
+  g.fillStyle='#ffe6cf';g.textAlign='center';
+  g.font=`italic ${Math.min(22*S,W/17)}px Georgia, serif`;
+  g.fillText(MESSAGE,cx,Math.min(H-24,cy+195*S));
+  g.globalAlpha=1;
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></body></html>
